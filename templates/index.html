@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stego — hide text in images</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header>
+    <h1>Stego</h1>
+    <p class="tag">Hide text, code, or shell commands inside an image. PNG-clean. zlib-compressed.</p>
+  </header>
+
+  <main>
+    <div class="tabs">
+      <button class="tab active" data-tab="encode">Encode</button>
+      <button class="tab" data-tab="decode">Decode</button>
+    </div>
+
+    <!-- ENCODE -->
+    <section id="encode-panel" class="panel active">
+      <div class="drop" id="encode-drop">
+        <p class="hint">Drop a PNG, BMP, or TIFF here (JPG works but output gets bigger)</p>
+        <input type="file" id="encode-file" accept="image/*" hidden>
+        <p class="file-name" id="encode-file-name"></p>
+        <p class="meta" id="encode-meta"></p>
+      </div>
+
+      <div class="warning hidden" id="encode-warning"></div>
+
+      <div class="editor-label-row">
+        <label for="encode-message">Message / code / shell text to hide</label>
+        <span class="char-counter" id="encode-counter">0 chars</span>
+      </div>
+      <textarea
+        id="encode-message"
+        class="code"
+        rows="10"
+        spellcheck="false"
+        placeholder="#!/bin/bash&#10;# Paste any text or code. It's stored as-is.&#10;# The recipient decodes it and reads it. Nothing runs automatically.&#10;echo 'hello from inside the image'"></textarea>
+
+      <label class="checkbox">
+        <input type="checkbox" id="encode-compress" checked>
+        zlib-compress before hiding (recommended — fits more, keeps output smaller)
+      </label>
+
+      <button id="encode-btn" class="primary">Encode &amp; download PNG</button>
+      <p class="status" id="encode-status"></p>
+      <div class="stats hidden" id="encode-stats"></div>
+    </section>
+
+    <!-- DECODE -->
+    <section id="decode-panel" class="panel">
+      <div class="drop" id="decode-drop">
+        <p class="hint">Drop the encoded PNG here</p>
+        <input type="file" id="decode-file" accept="image/*" hidden>
+        <p class="file-name" id="decode-file-name"></p>
+      </div>
+
+      <button id="decode-btn" class="primary">Decode message</button>
+      <p class="status" id="decode-status"></p>
+
+      <div class="editor-label-row">
+        <label for="decode-output">Hidden message</label>
+        <button class="ghost" id="copy-btn" type="button">Copy</button>
+      </div>
+      <textarea id="decode-output" class="code" rows="10" readonly spellcheck="false"
+                placeholder="Decoded text will appear here..."></textarea>
+      <p class="muted">
+        Decoded text is shown as-is. Nothing is executed. If it looks like a shell
+        command, copy it into your terminal manually only if you trust the source.
+      </p>
+    </section>
+  </main>
+
+  <footer>
+    <p>Output is always PNG (lossless) — JPG re-compression would destroy the hidden bits.</p>
+  </footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
