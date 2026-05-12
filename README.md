@@ -62,14 +62,78 @@ Bits are laid out in row-major order across pixel LSBs (R, G, B per pixel).
 
 ```
 stego-web/
-├── app.py              # Flask routes
-├── stego.py            # Core encode/decode (numpy + zlib + magic header)
+├── app.py                   # Flask routes
+├── stego.py                 # Core encode/decode (numpy + zlib + magic header)
+├── stegdetect.py            # LSB detection: chi-square + SPA + magic sniff
+├── test_detector.py         # Ground-truth eval (easy: with our magic header)
+├── test_detector_hard.py    # Ground-truth eval (hard: header-less random LSB)
 ├── requirements.txt
 ├── templates/index.html
 └── static/
     ├── style.css
     └── app.js
 ```
+
+## Blue-team: detecting LSB stego (`stegdetect.py`)
+
+A separate tool that takes an image and produces a verdict: `CLEAN`, `SUSPICIOUS`, or `STEGO`.
+Three detectors run in parallel and the highest suspicion score wins:
+
+1. **Magic header sniff** — checks the first ~80 LSBs for known stego-tool signatures (`STG1`, etc.). Precise when it fires, useless against custom tools.
+2. **Chi-square attack** (Westfeld & Pfitzmann 1999) — LSB embedding equalizes pairs of pixel values `(2k, 2k+1)`. Chi-square measures the deviation from the expected "clean photo" distribution.
+3. **Sample Pair Analysis** (Dumitrescu et al. 2003) — looks at horizontally adjacent pixel pairs and estimates the embedding rate from their LSB relationships.
+
+### CLI usage
+
+```bash
+# Single image
+.venv/bin/python stegdetect.py path/to/image.png
+
+# Whole directory, JSON output, only show suspicious
+.venv/bin/python stegdetect.py images/ --recursive --threshold 0.5 --json
+```
+
+Exit code is **1** if any image is flagged as STEGO. Useful in CI / batch scanning.
+
+### Honest detection results
+
+Two test harnesses ship with this repo. Run them yourself:
+
+```bash
+.venv/bin/python test_detector.py        # easy case
+.venv/bin/python test_detector_hard.py   # adversarial case
+```
+
+| Scenario | Recall | Why |
+|---|---|---|
+| Stego made by **this tool** (has `STG1` magic header) | **100%** | Magic sniff catches it instantly |
+| Stego made with **raw LSB embedding** (no header, random payload) | **20%** | Chi-square only fires when the image is heavily filled (>30% capacity) |
+
+**The lesson**: classical statistical stego detection is good at catching *bulk* LSB embedding (think: someone hiding a 1 MB document in a 5 MB image). It's bad at catching *targeted* small payloads (think: a 500-byte command-and-control beacon). Real-world detectors like StegExpose and ML-based tools stack many more features on top.
+
+This is the same lesson that applies to **Cloudflare Email Security**: signature-based detection is fast but bypassable, statistical/behavioral detection catches bulk threats, and stopping the long tail requires layered controls (sandboxing, sender reputation, link rewriting).
+
+## Running in a VM (sandboxed testing)
+
+If you want to test stego artifacts in isolation:
+
+```bash
+# In a fresh Ubuntu/Debian VM
+sudo apt update && sudo apt install -y python3 python3-venv git
+git clone https://github.com/kiishi-19/stego-web
+cd stego-web
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+
+# Run the detector (no network needed)
+python stegdetect.py some-image.png
+
+# Or run the web app (only listens on localhost:5000)
+python app.py
+```
+
+The web app binds to `127.0.0.1` by default — it's not reachable from outside the VM unless you change that.
 
 ## What this tool is NOT
 
